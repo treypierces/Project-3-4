@@ -21,6 +21,7 @@ public:
     BTree& operator=(const BTree&) = delete;
 
     void insert(KeyType key, T value);
+    void remove(KeyType key);
     [[nodiscard]] std::optional<T> search(KeyType key) const;
     void forEach(const std::function<void(T&)>& action);
 
@@ -53,6 +54,9 @@ private:
         uint32_t stealKey(Node* node, uint32_t index);
         std::pair<Node*, uint32_t> insertKey(KeyType key, T& value);
         void insertKeyAt(KeyType key, T& value, uint32_t index);
+        void mergeChildren(uint32_t index);
+        uint32_t fillChild(uint32_t index);
+        void removeKey(KeyType key);
     };
 
     uint32_t degree{2};
