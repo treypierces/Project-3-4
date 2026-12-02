@@ -193,6 +193,7 @@ void update_doctor_availability(priority_queue<doctor, vector<doctor>, DoctorPri
     while (it != off_duty_doctors.end()) {
         if (it->shift_start == current_time) { // doctor is coming on duty
             available_doctors.push(*it);
+            off_duty_doctors.erase(it);
             
         } else if (it->shift_end == current_time) { // Doctor is going off duty
             doc = doctor_tree.search(it->id); 
@@ -210,6 +211,24 @@ void update_doctor_availability(priority_queue<doctor, vector<doctor>, DoctorPri
         }
         ++it;
     }
+
+    priority_queue<doctor, vector<doctor>, DoctorPriority> updated_available;
+
+    while (!available_doctors.empty()) {
+        doctor doc = available_doctors.top();
+        available_doctors.pop();
+
+        if (doc.shift_end == current_time) {
+            off_duty_doctors.push_back(doc);
+            events.departing_doctor_ids.push_back(doc.id);
+        }
+        else {
+            updated_available.push(doc);
+        }
+    }
+
+    available_doctors = std::move(updated_available);
+
 }
 
 void update_patients_in_treatment(

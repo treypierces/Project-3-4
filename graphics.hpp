@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "hashtable.hpp"
 
 // Owns every shape, text object and the font used by the hospital UI,
 // so main() only has to update state and call draw().
@@ -117,7 +118,7 @@ public:
         v_info_text.setFillColor(sf::Color::Black);
         v_wait_room_text.setPosition({20.f, 60.f});
         v_wait_room_text.setFillColor(sf::Color::Black);
-        v_doc_room_text.setPosition({20.f, 300.f});
+        v_doc_room_text.setPosition({20.f, 500.f});
         v_doc_room_text.setFillColor(sf::Color::Black);
 
         // walls & rooms
@@ -171,7 +172,7 @@ public:
     }
 
     // ---------- drawing ----------
-    void draw(sf::RenderWindow& window, bool visual_mode)
+    void draw(sf::RenderWindow& window, bool visual_mode, VisualHashTable& doctor_visuals, VisualHashTable& patient_visuals)
     {
         window.clear(sf::Color::White);
 
@@ -208,10 +209,69 @@ public:
             window.draw(v_info_text);
             window.draw(v_wait_room_text);
             window.draw(v_doc_room_text);
+            for (const auto& bucket : patient_visuals.getBuckets()) {
+                for (const auto& entry : bucket) {
+
+                    sf::CircleShape patient(20.f);
+
+                    patient.setFillColor(sf::Color::Red);
+
+                    patient.setPosition({
+                        static_cast<float>(entry.info.x),
+                        static_cast<float>(entry.info.y)
+                    });
+
+                    window.draw(patient);
+                      sf::Text idText(font, std::to_string(entry.id), 14);
+
+                    idText.setFillColor(sf::Color::White);
+
+                    idText.setPosition(
+                        sf::Vector2f(
+                            static_cast<float>(entry.info.x) + 12.f,
+                            static_cast<float>(entry.info.y) + 10.f
+                        )
+                    );
+
+                    window.draw(idText);
+
+                }
+            }
+
+            for (const auto& bucket : doctor_visuals.getBuckets()) {
+                for (const auto& entry : bucket) {
+
+                    sf::CircleShape doctor(20.f);
+
+                    doctor.setFillColor(sf::Color::Blue);
+
+                    doctor.setPosition({
+                        static_cast<float>(entry.info.x),
+                        static_cast<float>(entry.info.y)
+                    });
+
+                    window.draw(doctor);
+                      sf::Text idText(font, std::to_string(entry.id), 14);
+
+                    idText.setFillColor(sf::Color::White);
+
+                    idText.setPosition(
+                        sf::Vector2f(
+                            static_cast<float>(entry.info.x) + 12.f,
+                            static_cast<float>(entry.info.y) + 10.f
+                        )
+                    );
+
+                    window.draw(idText);
+
+                }
+            }
+
         }
 
         window.display();
     }
+
 
     void buttonTyped(sf::Keyboard::Key key, std::string& userinput, bool& doctor_lookup, bool& visual_mode)
     {

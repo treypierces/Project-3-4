@@ -13,6 +13,7 @@
 #include <queue>
 #include "patient.hpp"
 #include "queue.hpp"
+#include "hashtable.hpp"
 
 //std namespaces
 using namespace std;
@@ -48,7 +49,7 @@ int main()
     bool doctor_lookup = true;
     bool user_in_changed = true; // see if user input has changed to see if lookup needs to be performed
     bool too_many_patients_mode = false;
-    bool visual_mode = false;
+    bool visual_mode = true;
     int time = 7; // hr of the day
 
     BTree<doctor> doctor_tree{10};
@@ -60,6 +61,9 @@ int main()
     
     priority_queue< patient,vector<patient>,PatientPriority> waiting_room;
     priority_queue< doctor,vector<doctor>,DoctorPriority> available_doctors;
+
+    VisualHashTable doctor_visuals;
+    VisualHashTable patient_visuals;
     
     
     load_patients(incoming_patients);
@@ -113,7 +117,49 @@ int main()
                         incoming_patients,
                         events.new_patient_ids,
                         too_many_patients_mode);
+                    patient_visuals.clear(); // reset patient visuals
+                   
+                    auto temp = waiting_room;
+
+                    int x = 50;
+                    int y = 100;
+
+                    while (!temp.empty()) {
+                        int id = temp.top().id;
+                        temp.pop();
+                        patient_visuals.insert(
+                            id,
+                            {x, y, 0, 0}
+                        );
+                        if (x >= 1150) {
+                            x = 50;
+                            y += 60;
+                        } else {
+                        x += 60; }
+                    }
+
                     update_doctor_availability(available_doctors, off_duty_doctors, doctor_tree, waiting_room, patient_tree, time, events);
+                    doctor_visuals.clear(); // reset doctor visuals
+                
+                    auto doctemp = available_doctors;
+
+                    int docx = 50;
+                    int docy = 550;
+
+                    while (!doctemp.empty()) {
+                        doctor doc = doctemp.top();
+                        doctemp.pop();
+
+                        doctor_visuals.insert(
+                            doc.id,
+                            {docx, docy, 0, 0}
+                        );
+                        if (docx >= 1150) {
+                            docx = 50;
+                            docy += 60;
+                        } else { docx += 60; }
+                        
+                    }
 
                     patient newPat = patient("","","",0,0); // assign doctors to patients
                     doctor newDoc = doctor("","","",0,0,0,0);
@@ -123,6 +169,8 @@ int main()
                         newPat.docID = newDoc.id;
                         newDoc.patID = newPat.id;
                         events.doctor_patient_assignments.emplace_back(newDoc.id, newPat.id);
+                        //patient_visuals.remove(newPat.id);
+                        //doctor_visuals.remove(newDoc.id);
                         patient_tree.insert(newPat.id, newPat);
                         waiting_room.pop();
                         doctor_tree.insert(newDoc.id, newDoc);
@@ -231,6 +279,6 @@ int main()
         }
 
         // draw the UI
-        ui.draw(window, visual_mode);
+        ui.draw(window, visual_mode, doctor_visuals, patient_visuals);
     }
 }
