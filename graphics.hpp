@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 // Owns every shape, text object and the font used by the hospital UI,
 // so main() only has to update state and call draw().
@@ -20,13 +21,13 @@ public:
         : font(loadFont(fontPath)),
           play_button_triangle(10.f, 3),
           play_button({30.f, 30.f}),
+        sf_time(font, ""),
           too_many_patients_button({250.f, 46.f}),
           text_box({200.f, 50.f}),
           look_up_box({500.f, 300.f}),
           sf_userin(font, ""),
           sf_lookup_result(font, ""),
           sf_lookup_info(font, ""),
-          sf_time(font, ""),
           too_many_patients_label(font, "", 16),
           sf_info(font,
                   "Type a number to search for that ID\n"
@@ -43,7 +44,10 @@ public:
               sf::Text(font, "", 12),
               sf::Text(font, "", 12),
               sf::Text(font, "", 12),
-              sf::Text(font, "", 12)}
+              sf::Text(font, "", 12)},
+          v_info_text(font, "FIXME", 20),
+          v_wait_room_text(font, "Patient waiting room", 20),
+          v_doc_room_text(font, "Doctor break room", 20)
     {
         // play button triangle
         play_button_triangle.rotate(sf::degrees(90));
@@ -105,6 +109,20 @@ public:
             event_texts[i].setFillColor(sf::Color::Black);
             setTimestepEventText(i, "None");
         }
+
+
+        // ================= VISUAL PAGE =====================
+        // text
+        v_info_text.setPosition({20.f, 20.f});
+        v_info_text.setFillColor(sf::Color::Black);
+        v_wait_room_text.setPosition({20.f, 60.f});
+        v_wait_room_text.setFillColor(sf::Color::Black);
+        v_doc_room_text.setPosition({20.f, 300.f});
+        v_doc_room_text.setFillColor(sf::Color::Black);
+
+        // walls & rooms
+
+        
     }
 
     // sf::Text keeps a reference to the font, so this object must not be copied or moved.
@@ -186,9 +204,10 @@ public:
                 window.draw(event_texts[i]);
             }
         } else { // visual mode
-
-
-
+            //text
+            window.draw(v_info_text);
+            window.draw(v_wait_room_text);
+            window.draw(v_doc_room_text);
         }
 
         window.display();
@@ -306,6 +325,9 @@ private:
 
     sf::CircleShape    play_button_triangle;
     sf::RectangleShape play_button;
+
+    sf::Text sf_time;
+
     sf::RectangleShape too_many_patients_button;
     sf::RectangleShape text_box;
     sf::RectangleShape look_up_box;
@@ -313,11 +335,25 @@ private:
     sf::Text sf_userin;
     sf::Text sf_lookup_result;
     sf::Text sf_lookup_info;
-    sf::Text sf_time;
     sf::Text too_many_patients_label;
     sf::Text sf_info;
-    std::array<sf::RectangleShape, 8> event_boxes;
+    
     std::array<sf::Text, 8> event_texts;
+    std::array<sf::RectangleShape, 8> event_boxes;
+
+
+    // page 2 visuals
+    std::array<sf::RectangleShape, 8> v_rooms;
+
+    std::vector<sf::CircleShape> v_doctors;
+    std::vector<sf::CircleShape> v_doc_ids;
+    std::vector<sf::CircleShape> v_patients;
+    std::vector<sf::CircleShape> v_pat_ids;
+
+    // page 2 text
+    sf::Text v_info_text;
+    sf::Text v_wait_room_text;
+    sf::Text v_doc_room_text;
 };
 
 #endif // GRAPHICS_HPP
