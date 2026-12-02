@@ -40,7 +40,10 @@ uint32_t BTree<T>::Node::stealKey(Node* node, const uint32_t index) {
     --node->numKeys;
     ++numKeys;
 
-    return keys.insert(keys.begin() + lowerBound(key.key), key) - keys.begin();
+    const uint32_t pos{lowerBound(key.key)};
+    keys.insert(keys.begin() + pos, key);
+
+    return pos;
 }
 
 template <typename T>
