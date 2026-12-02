@@ -153,38 +153,48 @@ public:
     }
 
     // ---------- drawing ----------
-    void draw(sf::RenderWindow& window)
+    void draw(sf::RenderWindow& window, bool visual_mode)
     {
         window.clear(sf::Color::White);
 
-        // buttons
+        // play button
         window.draw(play_button);
         window.draw(play_button_triangle);
-        window.draw(too_many_patients_button);
-        window.draw(too_many_patients_label);
 
-        // search results
-        window.draw(look_up_box);
-        window.draw(sf_lookup_result);
-        window.draw(sf_lookup_info);
-
-        // search box
-        window.draw(text_box);
-        window.draw(sf_userin);
-
-        // time + info text
+        // time
         window.draw(sf_time);
-        window.draw(sf_info);
 
-        for (std::size_t i = 0; i < event_boxes.size(); ++i) {
-            window.draw(event_boxes[i]);
-            window.draw(event_texts[i]);
+        if(!visual_mode){
+            // too many patients button
+            window.draw(too_many_patients_button);
+            window.draw(too_many_patients_label);
+
+            // search results
+            window.draw(look_up_box);
+            window.draw(sf_lookup_result);
+            window.draw(sf_lookup_info);
+
+            // search box
+            window.draw(text_box);
+            window.draw(sf_userin);
+
+            // info text
+            window.draw(sf_info);
+
+            for (std::size_t i = 0; i < event_boxes.size(); ++i) {
+                window.draw(event_boxes[i]);
+                window.draw(event_texts[i]);
+            }
+        } else { // visual mode
+
+
+
         }
 
         window.display();
     }
 
-    void buttonTyped(sf::Keyboard::Key key, std::string& userinput, bool& doctor_lookup)
+    void buttonTyped(sf::Keyboard::Key key, std::string& userinput, bool& doctor_lookup, bool& visual_mode)
     {
         switch(key){
             case sf::Keyboard::Key::Num1:
@@ -227,6 +237,9 @@ public:
                 break;
             case sf::Keyboard::Key::P:
                 doctor_lookup = false;
+                break;
+            case sf::Keyboard::Key::V:
+                visual_mode = !visual_mode;
                 break;
             default:
                 break;   

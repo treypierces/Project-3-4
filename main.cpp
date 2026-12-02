@@ -48,6 +48,7 @@ int main()
     bool doctor_lookup = true;
     bool user_in_changed = true; // see if user input has changed to see if lookup needs to be performed
     bool too_many_patients_mode = false;
+    bool visual_mode = false;
     int time = 7; // hr of the day
 
     BTree<doctor> doctor_tree{10};
@@ -84,7 +85,7 @@ int main()
             }
             
             if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>()) {
-                ui.buttonTyped(keyPressed->code, userinput, doctor_lookup);
+                ui.buttonTyped(keyPressed->code, userinput, doctor_lookup, visual_mode);
 
                 ui.setUserInput(userinput);
                 user_in_changed = true;
@@ -230,6 +231,6 @@ int main()
         }
 
         // draw the UI
-        ui.draw(window);
+        ui.draw(window, visual_mode);
     }
 }
