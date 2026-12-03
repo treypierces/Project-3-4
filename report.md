@@ -62,4 +62,31 @@ The B-Tree, implemented by Trey, has an insert and a search feature, with a dele
 # Report for Project 4
 
 ## Additional components
-- B-Tree delete was implemented 
+- B-Tree delete was implemented to prevent old, obselete values from remaining in the trees
+- A hash table was implemented to allow lookups for a doctor or patients x and y coordinate, velocity, and desitnation.
+- A visual mode was implemented to show the movement of doctors and patients throughout the day. The visual mode can be accessed by pressing 'V'. 
+
+### How it works:
+The B-Tree delete ensures that a node has enough keys in it to delete it without falling below the threshold for children. It will take a key from its predecessor first if the predecessor is large enough, or from its successor if it is large enough and the predecessor isn't, or will merge if both are too small.
+
+The hash table creates a hash with 101 spots. The hash table uses chaining, with each spot having a list in it.
+
+The visuals work by giving each doctor and patient a location, destination, and velocity whenever they perform an action such as being assigned to a patient/doctor, walking into the waiting room, or clocking out of work. For each frame during the time step where these actions take place, the objects use their velocity to move towards their destination. If a time step passes before they reach their destination, they are instantly moved to their destination.
+
+## Team contributions
+
+### Trey
+
+- B Tree delete function
+
+### Victoria
+
+- Hash table implementation
+- Visuals showing waiting room and break room
+- Visuals creating icons for doctors and patients
+
+### Daniel
+
+- Visual animations and movement of icons 
+- Visual hospital layout
+- Report

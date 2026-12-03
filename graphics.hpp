@@ -36,6 +36,7 @@ public:
                   "Press 'D' to search for a doctor by ID\n"
                   "Press 'P' to search for a patient by ID*\n"
                   "Click the play button to simulate time passing\n"
+                  "Press 'V' to view the hospital visualization\n"
                   "*Note that patients can only be searched for after \n    assignment to a doctor",
                   20),
           event_texts{

@@ -33,7 +33,7 @@ int main()
     bool doctor_lookup = true;
     bool user_in_changed = true; // see if user input has changed to see if lookup needs to be performed
     bool too_many_patients_mode = false;
-    bool visual_mode = true;
+    bool visual_mode = false;
     int time = 7; // hr of the day
 
     BTree<doctor> doctor_tree{10};

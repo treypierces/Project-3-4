@@ -211,10 +211,7 @@ void update_doctor_availability(priority_queue<doctor, vector<doctor>, DoctorPri
         doctor doc = available_doctors.top();
         available_doctors.pop();
 
-        if (doc.shift_end == current_time) {
-            events.departing_doctor_ids.push_back(doc.id);
-        }
-        else {
+        if (doc.shift_end != current_time) {
             updated_available.push(doc);
         }
     }
