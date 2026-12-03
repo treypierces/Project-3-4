@@ -1,5 +1,7 @@
 # Report for Project 3
 
+Note: Report for Project 4 below
+
 ## How does the simulation work?
 
 ### Overall idea
@@ -55,3 +57,9 @@ The B-Tree, implemented by Trey, has an insert and a search feature, with a dele
   - Doctor shifts
   - Patient conditions updates
 - Report
+
+
+# Report for Project 4
+
+## Additional components
+- B-Tree delete was implemented 

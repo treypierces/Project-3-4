@@ -2,14 +2,16 @@
 #define GRAPHICS_HPP
 
 #include <SFML/Graphics.hpp>
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
+#include "hashtable.hpp"
 
-// Owns every shape, text object and the font used by the hospital UI,
-// so main() only has to update state and call draw().
+// Owns the hospital UI and keeps visual layout and rendering out of main().
 class HospitalUI
 {
 public:
@@ -45,6 +47,15 @@ public:
               sf::Text(font, "", 12),
               sf::Text(font, "", 12),
               sf::Text(font, "", 12)},
+          room_labels{
+              sf::Text(font, "Room 1", 14),
+              sf::Text(font, "Room 2", 14),
+              sf::Text(font, "Room 3", 14),
+              sf::Text(font, "Room 4", 14),
+              sf::Text(font, "Room 5", 14),
+              sf::Text(font, "Room 6", 14),
+              sf::Text(font, "Room 7", 14),
+              sf::Text(font, "Room 8", 14)},
           v_info_text(font, "Visualization of hospital\n"
             "Press 'v' to return to overview", 20),
           v_wait_room_text(font, "Patient waiting room", 20),
@@ -119,8 +130,7 @@ public:
 
         v_wait_room_text.setPosition({20.f, 60.f});
         v_wait_room_text.setFillColor(sf::Color::Black);
-
-        v_doc_room_text.setPosition({20.f, 330.f});
+        v_doc_room_text.setPosition({20.f, 460.f});
         v_doc_room_text.setFillColor(sf::Color::Black);
 
         // walls & rooms
@@ -131,7 +141,7 @@ public:
         }
         
         v_rooms[0].setSize({400.f, 0.f});
-        v_rooms[0].setPosition({0.f, 320.f});
+        v_rooms[0].setPosition({0.f, 450.f});
 
         v_rooms[1].setSize({1280.f, 0.f});
         v_rooms[1].setPosition({0.f, 620.f});
@@ -143,11 +153,13 @@ public:
             v_rooms[i+4].setSize({150.f, 240.f});
             v_rooms[i+4].setPosition({680.f + (i-2)*150.f, 375.f});
         }
-        
-        
-        
-        
-        
+
+        for (std::size_t room = 0; room < room_labels.size(); ++room) {
+            const float x = 680.f + static_cast<float>(room % 4) * 150.f;
+            const float y = room < 4 ? 0.f : 375.f;
+            room_labels[room].setPosition({x + 5.f, y + 3.f});
+            room_labels[room].setFillColor(sf::Color::Black);
+        }
     }
 
     // sf::Text keeps a reference to the font, so this object must not be copied or moved.
@@ -184,6 +196,18 @@ public:
         event_texts[index].setString(std::string(titles[index]) + ":\n" + wrapText(text));
     }
 
+    void setTimestepEventIds(std::size_t index, const std::vector<int>& ids)
+    {
+        setTimestepEventText(index, formatIds(ids));
+    }
+
+    void setTimestepAssignments(
+        std::size_t index,
+        const std::vector<std::pair<int, int>>& assignments)
+    {
+        setTimestepEventText(index, formatAssignments(assignments));
+    }
+
     // ---------- input helpers ----------
     bool playButtonClicked(sf::Vector2f worldPos) const
     {
@@ -195,8 +219,80 @@ public:
         return too_many_patients_button.getGlobalBounds().contains(worldPos);
     }
 
+    template <typename Roster>
+    void updateWaitingRoomVisuals(
+        VisualHashTable& visuals,
+        const Roster& actors,
+        const std::vector<int>& entering_ids) const
+    {
+        updateRosterVisuals(visuals, actors, 100.f, 400.f, entering_ids);
+    }
+
+    template <typename Roster>
+    void updateBreakRoomVisuals(
+        VisualHashTable& visuals,
+        const Roster& actors,
+        const std::vector<int>& entering_ids) const
+    {
+        updateRosterVisuals(visuals, actors, 480.f, 650.f, entering_ids);
+    }
+
+    void animateToTreatmentRoom(
+        VisualHashTable& visuals,
+        int id,
+        const VisualInfo& origin,
+        std::size_t room_index,
+        int position,
+        float y_offset = 0.f) const
+    {
+        const sf::Vector2f target = treatmentRoomPosition(room_index, position, y_offset);
+
+        if (origin.moving) {
+            visuals.insertAnimatedVia(
+                id,
+                origin,
+                origin.target_x,
+                origin.target_y,
+                target.x,
+                target.y);
+        } else {
+            visuals.insertAnimated(id, origin, target.x, target.y);
+        }
+    }
+
+    sf::Vector2f treatmentRoomPosition(
+        std::size_t room_index,
+        int position,
+        float y_offset = 0.f) const
+    {
+        const float room_x = 680.f + static_cast<float>(room_index % 4) * 150.f;
+        const float room_y = room_index < 4 ? 0.f : 375.f;
+        return {
+            room_x + 7.f + static_cast<float>(position % 3) * 48.f,
+            room_y + 18.f + static_cast<float>(position / 3) * 70.f + y_offset};
+    }
+
+    void animateExit(VisualHashTable& visuals, int id, const VisualInfo& origin) const
+    {
+        constexpr float exit_x = WINDOW_WIDTH + 40.f;
+        constexpr float exit_y = WINDOW_HEIGHT / 2.f - 20.f;
+
+        if (origin.moving) {
+            visuals.insertAnimatedVia(
+                id,
+                origin,
+                origin.target_x,
+                origin.target_y,
+                exit_x,
+                exit_y,
+                true);
+        } else {
+            visuals.insertAnimated(id, origin, exit_x, exit_y, true);
+        }
+    }
+
     // ---------- drawing ----------
-    void draw(sf::RenderWindow& window, bool visual_mode)
+    void draw(sf::RenderWindow& window, bool visual_mode, VisualHashTable& doctor_visuals, VisualHashTable& patient_visuals)
     {
         window.clear(sf::Color::White);
 
@@ -237,10 +333,74 @@ public:
             for(std::size_t i = 0; i < v_rooms.size(); ++i){
                 window.draw(v_rooms[i]);
             }
+
+            for (const auto& room_label : room_labels) {
+                window.draw(room_label);
+            }
+
+            for (const auto& bucket : patient_visuals.getBuckets()) {
+                for (const auto& entry : bucket) {
+
+                    sf::CircleShape patient(20.f);
+
+                    patient.setFillColor(sf::Color::Red);
+
+                    patient.setPosition({
+                        static_cast<float>(entry.info.x),
+                        static_cast<float>(entry.info.y)
+                    });
+
+                    window.draw(patient);
+                      sf::Text idText(font, std::to_string(entry.id), 14);
+
+                    idText.setFillColor(sf::Color::White);
+
+                    idText.setPosition(
+                        sf::Vector2f(
+                            static_cast<float>(entry.info.x) + 12.f,
+                            static_cast<float>(entry.info.y) + 10.f
+                        )
+                    );
+
+                    window.draw(idText);
+
+                }
+            }
+
+            for (const auto& bucket : doctor_visuals.getBuckets()) {
+                for (const auto& entry : bucket) {
+
+                    sf::CircleShape doctor(20.f);
+
+                    doctor.setFillColor(sf::Color::Blue);
+
+                    doctor.setPosition({
+                        static_cast<float>(entry.info.x),
+                        static_cast<float>(entry.info.y)
+                    });
+
+                    window.draw(doctor);
+                      sf::Text idText(font, std::to_string(entry.id), 14);
+
+                    idText.setFillColor(sf::Color::White);
+
+                    idText.setPosition(
+                        sf::Vector2f(
+                            static_cast<float>(entry.info.x) + 12.f,
+                            static_cast<float>(entry.info.y) + 10.f
+                        )
+                    );
+
+                    window.draw(idText);
+
+                }
+            }
+
         }
 
         window.display();
     }
+
 
     void buttonTyped(sf::Keyboard::Key key, std::string& userinput, bool& doctor_lookup, bool& visual_mode)
     {
@@ -299,6 +459,80 @@ public:
     }
 
 private:
+    static std::string formatIds(const std::vector<int>& ids)
+    {
+        if (ids.empty()) {
+            return "None";
+        }
+
+        std::string result;
+        for (const int id : ids) {
+            if (!result.empty()) {
+                result += ", ";
+            }
+            result += std::to_string(id);
+        }
+        return result;
+    }
+
+    static std::string formatAssignments(
+        const std::vector<std::pair<int, int>>& assignments)
+    {
+        if (assignments.empty()) {
+            return "None";
+        }
+
+        std::string result;
+        for (const auto& [doctor_id, patient_id] : assignments) {
+            if (!result.empty()) {
+                result += ", ";
+            }
+            result += "D" + std::to_string(doctor_id) + "-P" + std::to_string(patient_id);
+        }
+        return result;
+    }
+
+    template <typename Roster>
+    void updateRosterVisuals(
+        VisualHashTable& visuals,
+        Roster actors,
+        float first_y,
+        float max_y,
+        const std::vector<int>& entering_ids) const
+    {
+        visuals.clear();
+        float x = 25.f;
+        float y = first_y;
+        while (!actors.empty()) {
+            const int id = actors.top().id;
+            actors.pop();
+            visuals.insert(id, {x, y});
+            if (x >= 570.f) {
+                if (y >= max_y) {
+                    break;
+                }
+                x = 25.f;
+                y += 50.f;
+            } else {
+                x += 50.f;
+            }
+        }
+
+        for (const int id : entering_ids) {
+            const VisualInfo* current = visuals.find(id);
+            if (current == nullptr || current->moving) {
+                continue;
+            }
+
+            const VisualInfo destination = *current;
+            visuals.insertAnimated(
+                id,
+                VisualInfo{-40.f, destination.y},
+                destination.x,
+                destination.y);
+        }
+    }
+
     static std::string wrapText(const std::string& text)
     {
         constexpr std::size_t maxLineLength = 39;
@@ -373,6 +607,7 @@ private:
 
     // page 2 visuals
     std::array<sf::RectangleShape, 10> v_rooms;
+    std::array<sf::Text, 8> room_labels;
 
     std::vector<sf::CircleShape> v_doctors;
     std::vector<sf::CircleShape> v_doc_ids;

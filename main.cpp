@@ -1,9 +1,8 @@
 #include <SFML/Graphics.hpp>
-#include <memory>
+#include <algorithm>
+#include <array>
 #include <vector>
-#include <iostream>
 #include <string>
-#include <format>
 #include <utility>
 
 #include "doctor.hpp"
@@ -13,33 +12,19 @@
 #include <queue>
 #include "patient.hpp"
 #include "queue.hpp"
+#include "hashtable.hpp"
 
 //std namespaces
 using namespace std;
-using std::cerr;
-using std::endl;
 using std::vector;
-using std::shared_ptr;
-using std::make_shared;
-using std::format;
 using std::optional;
 
 //sf namespaces
 using sf::RenderWindow;
-using sf::CircleShape;
 using sf::VideoMode;
-using sf::RectangleShape;
-using sf::Color;
-using sf::degrees;
-using sf::Text;
 using sf::Vector2i;
 using sf::Vector2f;
-using sf::Font;
 using sf::Event;
-
-//array size
-const int WINDOW_WIDTH = 1280;
-const int WINDOW_HEIGHT = 720;
 
 int main()
 {
@@ -48,7 +33,7 @@ int main()
     bool doctor_lookup = true;
     bool user_in_changed = true; // see if user input has changed to see if lookup needs to be performed
     bool too_many_patients_mode = false;
-    bool visual_mode = false;
+    bool visual_mode = true;
     int time = 7; // hr of the day
 
     BTree<doctor> doctor_tree{10};
@@ -60,10 +45,13 @@ int main()
     
     priority_queue< patient,vector<patient>,PatientPriority> waiting_room;
     priority_queue< doctor,vector<doctor>,DoctorPriority> available_doctors;
+
+    VisualHashTable doctor_visuals;
+    VisualHashTable patient_visuals;
     
     
     load_patients(incoming_patients);
-    load_doctors(doctor_tree, available_doctors, time, off_duty_doctors);
+    load_doctors(doctor_tree, off_duty_doctors);
 
     initialize_doctor_availability(available_doctors, off_duty_doctors, time);
     
@@ -104,6 +92,19 @@ int main()
                     TimestepEvents events;
                     user_in_changed = true;
 
+                    patient_visuals.snapAnimations();
+                    doctor_visuals.snapAnimations();
+                    const VisualHashTable previous_patient_visuals = patient_visuals;
+                    const VisualHashTable previous_doctor_visuals = doctor_visuals;
+                    vector<pair<int, int>> previous_active_assignments;
+                    patient_tree.forEach([&](patient& current_patient) {
+                        if (current_patient.docID != -1) {
+                            previous_active_assignments.emplace_back(
+                                current_patient.id,
+                                current_patient.docID);
+                        }
+                    });
+
                     // TIMESTEP
                     time = (time + 1) % 24;
                     ui.setTime(time);
@@ -113,16 +114,64 @@ int main()
                         incoming_patients,
                         events.new_patient_ids,
                         too_many_patients_mode);
+
                     update_doctor_availability(available_doctors, off_duty_doctors, doctor_tree, waiting_room, patient_tree, time, events);
+                        // update patients in treatment
+                    update_patients_in_treatment(patient_tree, doctor_tree, available_doctors, events);
+
+                    vector<int> patients_entering_waiting_room = events.new_patient_ids;
+                    vector<int> doctors_entering_break_room = events.arriving_doctor_ids;
+                    for (const auto& [patient_id, doctor_id] : previous_active_assignments) {
+                        const bool doctor_departing = find(
+                            events.departing_doctor_ids.begin(),
+                            events.departing_doctor_ids.end(),
+                            doctor_id) != events.departing_doctor_ids.end();
+                        const bool patient_discharged = find(
+                            events.discharged_patient_ids.begin(),
+                            events.discharged_patient_ids.end(),
+                            patient_id) != events.discharged_patient_ids.end();
+
+                        if (doctor_departing) {
+                            patients_entering_waiting_room.push_back(patient_id);
+                        }
+                        if (patient_discharged && !doctor_departing) {
+                            doctors_entering_break_room.push_back(doctor_id);
+                        }
+                    }
+
+                    ui.updateWaitingRoomVisuals(
+                        patient_visuals,
+                        waiting_room,
+                        patients_entering_waiting_room);
+                    ui.updateBreakRoomVisuals(
+                        doctor_visuals,
+                        available_doctors,
+                        doctors_entering_break_room);
 
                     patient newPat = patient("","","",0,0); // assign doctors to patients
                     doctor newDoc = doctor("","","",0,0,0,0);
-                    while (waiting_room.size() > 0 && available_doctors.size() > 0) { 
+                    array<int, 8> room_occupancy{};
+                    patient_tree.forEach([&](patient& current_patient) {
+                        if (current_patient.room >= 1 && current_patient.room <= 8) {
+                            ++room_occupancy[static_cast<size_t>(current_patient.room - 1)];
+                        }
+                    });
+
+                    while (waiting_room.size() > 0 && available_doctors.size() > 0) {
                         newPat = waiting_room.top();
                         newDoc = available_doctors.top();
                         newPat.docID = newDoc.id;
                         newDoc.patID = newPat.id;
+                        const auto least_occupied_room = min_element(
+                            room_occupancy.begin(),
+                            room_occupancy.end());
+                        const size_t room_index = static_cast<size_t>(
+                            least_occupied_room - room_occupancy.begin());
+                        newPat.room = static_cast<int>(room_index + 1);
+                        ++room_occupancy[room_index];
                         events.doctor_patient_assignments.emplace_back(newDoc.id, newPat.id);
+                        //patient_visuals.remove(newPat.id);
+                        //doctor_visuals.remove(newDoc.id);
                         patient_tree.insert(newPat.id, newPat);
                         waiting_room.pop();
                         doctor_tree.insert(newDoc.id, newDoc);
@@ -152,46 +201,95 @@ int main()
                         waiting_room.push(newPat);
                     }
 
-                    // update patients in treatment
-                    update_patients_in_treatment(patient_tree, doctor_tree, available_doctors, events);
+                    ui.setTimestepEventIds(0, events.new_patient_ids);
+                    ui.setTimestepEventIds(1, events.arriving_doctor_ids);
+                    ui.setTimestepEventIds(2, events.departing_doctor_ids);
+                    ui.setTimestepEventIds(3, events.waiting_patient_ids);
+                    ui.setTimestepAssignments(4, events.doctor_patient_assignments);
+                    ui.setTimestepEventIds(5, events.discharged_patient_ids);
+                    ui.setTimestepEventIds(6, events.critical_patient_ids);
+                    ui.setTimestepEventIds(7, events.deceased_patient_ids);
 
-                    const auto formatIds = [](const vector<int>& ids) {
-                        if (ids.empty()) {
-                            return string("None");
+                    array<int, 8> room_positions{};
+                    patient_tree.forEach([&](patient& current_patient) {
+                        if (current_patient.room < 1 || current_patient.room > 8) {
+                            return;
                         }
 
-                        string result;
-                        for (const int id : ids) {
-                            if (!result.empty()) {
-                                result += ", ";
+                        const size_t room_index = static_cast<size_t>(current_patient.room - 1);
+                        const int position = room_positions[room_index]++;
+                        const auto assignment = find_if(
+                            events.doctor_patient_assignments.begin(),
+                            events.doctor_patient_assignments.end(),
+                            [&](const pair<int, int>& pair) {
+                                return pair.second == current_patient.id;
+                            });
+
+                        if (assignment != events.doctor_patient_assignments.end()) {
+                            const VisualInfo* patient_start = patient_visuals.find(current_patient.id);
+                            const VisualInfo patient_origin = patient_start != nullptr
+                                ? *patient_start
+                                : VisualInfo{25.f, 100.f};
+                            ui.animateToTreatmentRoom(
+                                patient_visuals,
+                                current_patient.id,
+                                patient_origin,
+                                room_index,
+                                position);
+
+                            if (const optional<doctor> assigned_doctor = doctor_tree.search(current_patient.docID)) {
+                                const VisualInfo* doctor_start = doctor_visuals.find(assigned_doctor->id);
+                                const VisualInfo doctor_origin = doctor_start != nullptr
+                                    ? *doctor_start
+                                    : VisualInfo{25.f, 480.f};
+                                ui.animateToTreatmentRoom(
+                                    doctor_visuals,
+                                    assigned_doctor->id,
+                                    doctor_origin,
+                                    room_index,
+                                    position,
+                                    36.f);
                             }
-                            result += to_string(id);
-                        }
-                        return result;
-                    };
-                    const auto formatAssignments = [](const vector<pair<int, int>>& assignments) {
-                        if (assignments.empty()) {
-                            return string("None");
-                        }
-
-                        string result;
-                        for (const auto& [doctor_id, patient_id] : assignments) {
-                            if (!result.empty()) {
-                                result += ", ";
+                        } else {
+                            const sf::Vector2f position_in_room =
+                                ui.treatmentRoomPosition(room_index, position);
+                            patient_visuals.insert(
+                                current_patient.id,
+                                {position_in_room.x, position_in_room.y});
+                            if (const optional<doctor> assigned_doctor = doctor_tree.search(current_patient.docID)) {
+                                doctor_visuals.insert(
+                                    assigned_doctor->id,
+                                    {position_in_room.x, position_in_room.y + 36.f});
                             }
-                            result += "D" + to_string(doctor_id) + "-P" + to_string(patient_id);
                         }
-                        return result;
-                    };
+                    });
 
-                    ui.setTimestepEventText(0, formatIds(events.new_patient_ids));
-                    ui.setTimestepEventText(1, formatIds(events.arriving_doctor_ids));
-                    ui.setTimestepEventText(2, formatIds(events.departing_doctor_ids));
-                    ui.setTimestepEventText(3, formatIds(events.waiting_patient_ids));
-                    ui.setTimestepEventText(4, formatAssignments(events.doctor_patient_assignments));
-                    ui.setTimestepEventText(5, formatIds(events.discharged_patient_ids));
-                    ui.setTimestepEventText(6, formatIds(events.critical_patient_ids));
-                    ui.setTimestepEventText(7, formatIds(events.deceased_patient_ids));
+                    for (const int patient_id : events.discharged_patient_ids) {
+                        if (const VisualInfo* origin = previous_patient_visuals.find(patient_id)) {
+                            ui.animateExit(patient_visuals, patient_id, *origin);
+                        }
+                    }
+
+                    for (const int patient_id : events.deceased_patient_ids) {
+                        if (const VisualInfo* origin = patient_visuals.find(patient_id)) {
+                            ui.animateExit(patient_visuals, patient_id, *origin);
+                        }
+                    }
+
+                    for (const int doctor_id : events.departing_doctor_ids) {
+                        const auto assigned_now = find_if(
+                            events.doctor_patient_assignments.begin(),
+                            events.doctor_patient_assignments.end(),
+                            [&](const pair<int, int>& assignment) {
+                                return assignment.first == doctor_id;
+                            });
+                        if (assigned_now == events.doctor_patient_assignments.end()) {
+                            if (const VisualInfo* origin = previous_doctor_visuals.find(doctor_id)) {
+                                ui.animateExit(doctor_visuals, doctor_id, *origin);
+                            }
+                        }
+                    }
+
                 }
             }}
 
@@ -231,6 +329,8 @@ int main()
         }
 
         // draw the UI
-        ui.draw(window, visual_mode);
+        patient_visuals.advanceAnimations();
+        doctor_visuals.advanceAnimations();
+        ui.draw(window, visual_mode, doctor_visuals, patient_visuals);
     }
 }

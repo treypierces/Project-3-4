@@ -14,6 +14,7 @@ public:
     int condition;
     int id;
     int docID;
+    int room{0};
 
     patient(std::string firstname,
             std::string lastname,
