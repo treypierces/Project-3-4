@@ -45,7 +45,8 @@ public:
               sf::Text(font, "", 12),
               sf::Text(font, "", 12),
               sf::Text(font, "", 12)},
-          v_info_text(font, "FIXME", 20),
+          v_info_text(font, "Visualization of hospital\n"
+            "Press 'v' to return to overview", 20),
           v_wait_room_text(font, "Patient waiting room", 20),
           v_doc_room_text(font, "Doctor break room", 20)
     {
@@ -113,15 +114,39 @@ public:
 
         // ================= VISUAL PAGE =====================
         // text
-        v_info_text.setPosition({20.f, 20.f});
+        v_info_text.setPosition({2.f, 2.f});
         v_info_text.setFillColor(sf::Color::Black);
+
         v_wait_room_text.setPosition({20.f, 60.f});
         v_wait_room_text.setFillColor(sf::Color::Black);
-        v_doc_room_text.setPosition({20.f, 300.f});
+
+        v_doc_room_text.setPosition({20.f, 330.f});
         v_doc_room_text.setFillColor(sf::Color::Black);
 
         // walls & rooms
+        for(std::size_t i = 0; i < v_rooms.size(); ++i){
+            v_rooms[i].setOutlineColor(sf::Color::Black);
+            v_rooms[i].setOutlineThickness(5.f);
+            v_rooms[i].setFillColor(sf::Color(255, 255, 255));
+        }
+        
+        v_rooms[0].setSize({400.f, 0.f});
+        v_rooms[0].setPosition({0.f, 320.f});
 
+        v_rooms[1].setSize({1280.f, 0.f});
+        v_rooms[1].setPosition({0.f, 620.f});
+        
+        for(int i = 2; i < 6; i++){
+            v_rooms[i].setSize({150.f, 240.f});
+            v_rooms[i].setPosition({680.f + (i-2)*150.f, 0.f});
+
+            v_rooms[i+4].setSize({150.f, 240.f});
+            v_rooms[i+4].setPosition({680.f + (i-2)*150.f, 375.f});
+        }
+        
+        
+        
+        
         
     }
 
@@ -208,6 +233,10 @@ public:
             window.draw(v_info_text);
             window.draw(v_wait_room_text);
             window.draw(v_doc_room_text);
+
+            for(std::size_t i = 0; i < v_rooms.size(); ++i){
+                window.draw(v_rooms[i]);
+            }
         }
 
         window.display();
@@ -343,7 +372,7 @@ private:
 
 
     // page 2 visuals
-    std::array<sf::RectangleShape, 8> v_rooms;
+    std::array<sf::RectangleShape, 10> v_rooms;
 
     std::vector<sf::CircleShape> v_doctors;
     std::vector<sf::CircleShape> v_doc_ids;
